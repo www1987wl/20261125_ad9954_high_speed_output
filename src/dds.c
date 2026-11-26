@@ -53,10 +53,15 @@ uint32_t dds_read_register(uint8_t address, unsigned width)
         board_dds_pin(DDS_SCLK, true);
         board_delay_us(8);
         value = (value << 1) | (use_sdio ? board_dds_sdio() : board_dds_sdo());
-        board_dds_pin(DDS_SCLK, false);
+        if (bit + 1 < 8u * width) {
+            board_dds_pin(DDS_SCLK, false);
+        }
     }
     board_delay_us(8);
+    // Deselect with SCLK high, as shown in the clock-high read timing.
     board_dds_pin(DDS_CS, true);
+    board_delay_us(8);
+    board_dds_pin(DDS_SCLK, false);
     if (use_sdio) {
         board_dds_sdio_output(true);
     }

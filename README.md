@@ -68,9 +68,9 @@ Run `./build.sh bench` to build `build/bench.bin`. Program it with the J-Link wo
 
 The first screen displays `AD9954` and the current register test result. KEY1 switches between the register page and `DC OUTPUT`. KEY2 switches the requested output between `LEVEL A` and `LEVEL B`. A held key triggers one action. The DDS tuning word is zero and the fixed phase offset changes between `0x0e00` and `0x1200`, so each setting holds a steady DAC code. The exact voltage depends on the module's current setting and output circuit.
 
-With the DDS module powered and its ground joined to the controller, use a multimeter in DC voltage mode on the module's existing filtered `IOUT` output, center contact to shield. Record both levels at the same connector. The comparator output is AC-coupled on the reference module. Register acceptance requires a match for both the clock register and the selected phase word. If the result reads `REGISTER FAIL`, check whether the module is powered and whether the control harness is fitted and oriented correctly.
+With the DDS module powered and its ground joined to the controller, use a high-impedance multimeter in DC voltage mode on the DDS module's J4/J5 connectors, center contact to shield. The schematic predicts approximately 1.38 V and 1.47 V, swapping between A and B with only the meter connected. The controller's own P5/P6 connectors are marked DAC1/DAC2 and are connected to PA4/PA5, the same pins this firmware uses for DDS SCLK/SDIO. Record both levels at the same connector. The comparator output is AC-coupled on the reference module. Register acceptance requires a match for both the clock register and the selected phase word. If the result reads `REGISTER FAIL`, check whether the module is powered and whether the control harness is fitted and oriented correctly.
 
-For a live software check over J-Link, run `mem32 0x20000000 11`. The words report magic `0xad995402`, clock register on SDIO, clock register on SDO if tried, requested phase, read phase, page index, level index, KEY1 presses, KEY2 presses, read attempt count, and register pass flag.
+For a live software check over J-Link, run `mem32 0x20000000 15`. The words report magic `0xad995402`, clock register on SDIO, clock register on SDO if tried, requested phase, read phase, page index, level index, KEY1 presses, KEY2 presses, read attempt count, register pass flag, live CFR1, live CFR2, live FTW, and cumulative readback failures.
 
 ## USB enumeration and J-Link SWD
 
@@ -114,9 +114,11 @@ Allow a few seconds after reset for enumeration. The probe may have a CDC port o
 
 J-Link Commander V7.20a connected over SWD and reported Cortex-M3, STM32 device ID `0x414` and 256 KiB flash. The USB image and DDS image both passed on-target flash verification. Linux enumerated the USB image at full speed using `cdc_acm`, and the board created its own `/dev/ttyACM1`. The DDS image ran and attempted both tuning words. SDO returned all zeroes with a weak pull-down and all ones with a weak pull-up. DDS register control and analog output still require bench verification. The USB diagnostic was restored after that DDS test.
 
-The 2,384-byte LCD/DC bench image passed J-Link flash verification. The first iteration returned all ones on SDIO and all zeros on SDO. With an IOSYNC pulse before each read and revised clock framing, SDIO readback matched `CFR2 = 0x1800a7`, the diagnostic FTW `0x00a3d70a`, and both DC phase words `0x0e00` and `0x1200`. The host tests cover the serial frames, DC phase programming and SDIO turnaround.
+The LCD/DC bench image passed J-Link flash verification. The first iteration returned all ones on SDIO and all zeros on SDO. With an IOSYNC pulse before each read and revised clock framing, SDIO readback matched `CFR2 = 0x1800a7`, the diagnostic FTW `0x00a3d70a`, and both DC phase words `0x0e00` and `0x1200`. The host tests cover the serial frames, DC phase programming and SDIO turnaround.
 
-During the bench test, the operator confirmed the LCD display and reported that OUT1 changed visibly on the DC voltmeter when switching levels. OUT2 was about 1.1 V and stayed approximately steady on that meter. The SWD counters confirmed physical KEY1 and KEY2 events, and the final image again read back both phase settings. The bench image remains active on the controller.
+The operator confirmed the LCD and both physical keys. A follow-up voltage measurement reported OUT1 around 1.6 V at both levels and OUT2 around 1.1 V in A and 0 V in B. Those readings do not match the DDS module's J4/J5 prediction. The physical connector identity and the analog voltage check remain open.
+
+An intermittent register-read mismatch was observed during that follow-up. The updated firmware deselects the DDS with SCLK still high and checks the live control registers and frequency/phase words. Over 12 consecutive level changes initiated through the KEY2 input, the selected phase, clock configuration, comparator power-down setting and zero tuning word matched every time.
 
 ## References
 

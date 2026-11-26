@@ -4,7 +4,8 @@
 enum {
     LCD_CS = 5, LCD_RESET = 6, LCD_DATA = 7, LCD_CLOCK = 8, LCD_MOSI = 9,
     KEY_PAGE = 11, KEY_LEVEL = 12,
-    DDS_CFR2 = 1, DDS_POW0 = 5, DDS_CLOCK_CONFIG = 0x1800a7,
+    DDS_CFR1 = 0, DDS_CFR2 = 1, DDS_FTW0 = 4, DDS_POW0 = 5,
+    DDS_CLOCK_CONFIG = 0x1800a7,
 };
 
 struct bench_status {
@@ -19,6 +20,10 @@ struct bench_status {
     uint32_t level_presses;
     uint32_t checks;
     uint32_t pass;
+    uint32_t live_cfr1;
+    uint32_t live_cfr2;
+    uint32_t live_ftw;
+    uint32_t failures;
 };
 
 __attribute__((section(".smoke_status")))
@@ -136,8 +141,16 @@ static void check_dc(uint16_t expected, uint16_t received)
 {
     bench_status.phase_expected = expected;
     bench_status.phase_received = received;
-    uint32_t clock = dds_read_register(DDS_CFR2, 3);
-    bench_status.pass = clock == DDS_CLOCK_CONFIG && received == expected;
+    uint32_t serial_config = bench_status.cfr2_sdo == DDS_CLOCK_CONFIG ? 0x240u : 0x40u;
+    bench_status.live_cfr1 = dds_read_register(DDS_CFR1, 4);
+    bench_status.live_cfr2 = dds_read_register(DDS_CFR2, 3);
+    bench_status.live_ftw = dds_read_register(DDS_FTW0, 4);
+    bench_status.pass = bench_status.live_cfr1 == serial_config &&
+        bench_status.live_cfr2 == DDS_CLOCK_CONFIG &&
+        bench_status.live_ftw == 0 && received == expected;
+    if (!bench_status.pass) {
+        ++bench_status.failures;
+    }
     ++bench_status.checks;
 }
 
@@ -164,6 +177,7 @@ int main(void)
     bench_status.level_presses = 0;
     bench_status.checks = 0;
     bench_status.pass = 0;
+    bench_status.failures = 0;
     bench_status.magic = 0xad995402u;
 
     for (unsigned pin = KEY_PAGE; pin <= KEY_LEVEL; ++pin) {

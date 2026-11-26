@@ -27,7 +27,7 @@ void board_dds_pin(enum dds_pin pin, bool high)
     switch (pin) {
     case DDS_CS:
         assert(selected == high);
-        assert(sclk == (!high && synchronized_read));
+        assert(sclk == synchronized_read);
         if (high) {
             synchronized_read = false;
             ++frame_count;
@@ -41,7 +41,7 @@ void board_dds_pin(enum dds_pin pin, bool high)
         sdio = high;
         break;
     case DDS_SCLK:
-        assert((selected || synchronized_read) && sclk != high);
+        assert((selected || synchronized_read || !high) && sclk != high);
         sclk = high;
         if (high && selected) {
             struct frame *frame = &frames[frame_count];
