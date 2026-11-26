@@ -20,13 +20,16 @@ static bool reset_seen;
 static bool reset_complete;
 static bool sdio_is_output = true;
 static bool bidirectional;
+static bool synchronized_read;
 
 void board_dds_pin(enum dds_pin pin, bool high)
 {
     switch (pin) {
     case DDS_CS:
-        assert(!sclk && selected == high);
+        assert(selected == high);
+        assert(sclk == (!high && synchronized_read));
         if (high) {
+            synchronized_read = false;
             ++frame_count;
         } else {
             assert(frame_count < sizeof frames / sizeof frames[0]);
@@ -38,9 +41,9 @@ void board_dds_pin(enum dds_pin pin, bool high)
         sdio = high;
         break;
     case DDS_SCLK:
-        assert(selected && sclk != high);
+        assert((selected || synchronized_read) && sclk != high);
         sclk = high;
-        if (high) {
+        if (high && selected) {
             struct frame *frame = &frames[frame_count];
             unsigned byte = frame->bits / 8;
             assert(byte < sizeof frame->bytes);
@@ -55,6 +58,10 @@ void board_dds_pin(enum dds_pin pin, bool high)
             assert(frame_count == expected + (bidirectional && updates == 1));
             ++updates;
         }
+        break;
+    case DDS_IOSYNC:
+        assert(!selected && !sclk && !synchronized_read);
+        synchronized_read = !high;
         break;
     case DDS_RESET:
         assert(!selected && frame_count == 0);

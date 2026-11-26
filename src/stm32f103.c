@@ -25,7 +25,11 @@ void gpio_mode(uint32_t port, unsigned pin, uint32_t mode)
 
 void board_dds_pin(enum dds_pin pin, bool high)
 {
-    gpio_write(GPIOA, pin_numbers[pin], high);
+    if (pin == DDS_IOSYNC) {
+        gpio_write(GPIOB, 1, high);
+    } else {
+        gpio_write(GPIOA, pin_numbers[pin], high);
+    }
 }
 
 bool board_dds_sdo(void)

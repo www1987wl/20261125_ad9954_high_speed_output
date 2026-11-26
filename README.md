@@ -114,7 +114,9 @@ Allow a few seconds after reset for enumeration. The probe may have a CDC port o
 
 J-Link Commander V7.20a connected over SWD and reported Cortex-M3, STM32 device ID `0x414` and 256 KiB flash. The USB image and DDS image both passed on-target flash verification. Linux enumerated the USB image at full speed using `cdc_acm`, and the board created its own `/dev/ttyACM1`. The DDS image ran and attempted both tuning words. SDO returned all zeroes with a weak pull-down and all ones with a weak pull-up. DDS register control and analog output still require bench verification. The USB diagnostic was restored after that DDS test.
 
-A subsequent bench image with LCD, buttons and DC selection also passed on-target flash verification. Its SRAM diagnostics showed an advancing register check counter with `CFR2 = 0xffffff` over SDIO and `0x000000` over SDO. Neither value matched the programmed `0x1800a7`. Physical KEY1 and KEY2 presses were observed in the J-Link counters and changed the page and level state. DDS readback, the visible LCD image, and the measured DC voltage are pending. The updated host test passed DC register framing and SDIO turnaround in addition to SDO readback. The bench image is active on the controller.
+The 2,384-byte LCD/DC bench image passed J-Link flash verification. The first iteration returned all ones on SDIO and all zeros on SDO. With an IOSYNC pulse before each read and revised clock framing, SDIO readback matched `CFR2 = 0x1800a7`, the diagnostic FTW `0x00a3d70a`, and both DC phase words `0x0e00` and `0x1200`. The host tests cover the serial frames, DC phase programming and SDIO turnaround.
+
+During the bench test, the operator confirmed the LCD display and reported that OUT1 changed visibly on the DC voltmeter when switching levels. OUT2 was about 1.1 V and stayed approximately steady on that meter. The SWD counters confirmed physical KEY1 and KEY2 events, and the final image again read back both phase settings. The bench image remains active on the controller.
 
 ## References
 

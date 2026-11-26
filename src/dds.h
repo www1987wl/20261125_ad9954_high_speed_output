@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum dds_pin { DDS_CS, DDS_SCLK, DDS_SDIO, DDS_UPDATE, DDS_RESET };
+enum dds_pin { DDS_CS, DDS_SCLK, DDS_SDIO, DDS_UPDATE, DDS_RESET, DDS_IOSYNC };
 
 void board_dds_pin(enum dds_pin pin, bool high);
 bool board_dds_sdo(void);

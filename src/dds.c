@@ -8,9 +8,9 @@ static void send_byte(uint8_t value, bool release_sdio)
 {
     for (unsigned bit = 0; bit < 8; ++bit) {
         board_dds_pin(DDS_SDIO, (value & 0x80u) != 0);
-        board_delay_us(2);
+        board_delay_us(8);
         board_dds_pin(DDS_SCLK, true);
-        board_delay_us(2);
+        board_delay_us(8);
         if (release_sdio && bit == 7) {
             // Release SDIO after the last instruction rising edge, before
             // the first data falling edge can make the DDS drive the line.
@@ -29,24 +29,33 @@ static void write_register(uint8_t address, uint32_t value, unsigned bytes)
         --bytes;
         send_byte((uint8_t)(value >> (8u * bytes)), false);
     }
-    board_delay_us(2);
+    board_delay_us(8);
     board_dds_pin(DDS_CS, true);
 }
 
 uint32_t dds_read_register(uint8_t address, unsigned width)
 {
     uint32_t value = 0;
+    // Resynchronize the serial port and use the clock-high framing
+    // shown for bidirectional reads in the AD9954 data sheet.
+    board_dds_pin(DDS_IOSYNC, true);
+    board_delay_us(20);
+    board_dds_pin(DDS_IOSYNC, false);
+    board_delay_us(20);
+    board_dds_pin(DDS_SCLK, true);
     board_dds_pin(DDS_CS, false);
+    board_delay_us(20);
+    board_dds_pin(DDS_SCLK, false);
     send_byte(READ | address, use_sdio);
     // The final instruction falling edge presents the first data bit on SDO.
     for (unsigned bit = 0; bit < 8u * width; ++bit) {
-        board_delay_us(2);
+        board_delay_us(8);
         board_dds_pin(DDS_SCLK, true);
-        board_delay_us(2);
+        board_delay_us(8);
         value = (value << 1) | (use_sdio ? board_dds_sdio() : board_dds_sdo());
         board_dds_pin(DDS_SCLK, false);
     }
-    board_delay_us(2);
+    board_delay_us(8);
     board_dds_pin(DDS_CS, true);
     if (use_sdio) {
         board_dds_sdio_output(true);
