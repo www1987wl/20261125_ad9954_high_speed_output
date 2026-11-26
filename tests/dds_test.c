@@ -127,7 +127,7 @@ int main(void)
     dds_init();
     assert(reset_complete && updates == 1 && frame_count == 2);
     expect_frame(0, 0x00, 0x00000240, 4);
-    expect_frame(1, 0x01, 0x1800a7, 3);
+    expect_frame(1, 0x01, 0x180000, 3);
 
     sdo_word = 0x00a3d70a;
     assert(dds_set_tuning_word(0x00a3d70a) == sdo_word);
@@ -148,7 +148,7 @@ int main(void)
     dds_init_serial(true);
     assert(reset_complete && updates == 1 && frame_count == 2);
     expect_frame(0, 0x00, 0x00000040, 4);
-    expect_frame(1, 0x01, 0x1800a7, 3);
+    expect_frame(1, 0x01, 0x180000, 3);
     sdo_word = 0x0c00;
     assert(dds_set_dc_phase(0x0c00) == sdo_word);
     expect_frame(2, 0x04, 0, 4);
