@@ -18,4 +18,6 @@ uint32_t dds_read_register(uint8_t address, unsigned width);
 uint16_t dds_set_dc_phase(uint16_t phase);
 uint32_t dds_set_tuning_word(uint32_t word);
 
+uint16_t dds_set_output_id(bool powered_down);
+
 #endif

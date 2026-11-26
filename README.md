@@ -66,11 +66,13 @@ od -An -v -tx4 build/dds-status.bin
 
 Run `./build.sh bench` to build `build/bench.bin`. Program it with the J-Link workflow below, substituting `build/bench.bin` for `build/usb-smoke.bin` in the load and verify commands. The reference 128×64 COG LCD uses PB5–PB9. KEY1 on PB11 and KEY2 on PB12 are active low.
 
-The first screen displays `AD9954` and the current register test result. KEY1 switches between the register page and `DC OUTPUT`. KEY2 switches the requested output between `LEVEL A` and `LEVEL B`. A held key triggers one action. The DDS tuning word is zero and the fixed phase offset changes between `0x0c00` (A) and `0x1400` (B), so each setting holds a steady DAC code. The exact voltage depends on the module's current setting and output circuit.
+This branch preserves the diagnostic image programmed during the output check. Build it with `./build.sh bench`. The output image is `build/bench.bin`. Flash and verify it over J-Link as described below.
 
-With the DDS module powered and its ground joined to the controller, use a high-impedance multimeter in DC voltage mode on the DDS module's J4/J5 connectors, center contact to shield. The schematic predicts approximately 1.33 V and 1.52 V, swapping between A and B with only the meter connected. The expected change at each port is about 0.19 V, in opposite directions. The controller's own P5/P6 connectors are marked DAC1/DAC2 and are connected to PA4/PA5, the same pins this firmware uses for DDS SCLK/SDIO. Record both levels at the same connector. The comparator output is AC-coupled on the reference module. Register acceptance requires a match for both the clock register and the selected phase word. If the result reads `REGISTER FAIL`, check whether the module is powered and whether the control harness is fitted and oriented correctly.
+KEY1 opens the `OUTPUT ID` page. KEY2 toggles between `A DAC ON` and `B DAC OFF`. This image uses the 20 MHz external oscillator directly, sets FTW to zero and uses phase `0x0b80`. The diagnostic checks the AD9954 register contents before and after a 100 ms I/O UPDATE pulse.
 
-For a live software check over J-Link, run `mem32 0x20000000 15`. The words report magic `0xad995402`, clock register on SDIO, clock register on SDO if tried, requested phase, read phase, page index, level index, KEY1 presses, KEY2 presses, read attempt count, register pass flag, live CFR1, live CFR2, live FTW, and cumulative readback failures.
+Read the latch record at `0x2000003c` with `mem32 0x2000003c 9`. The words are CFR1 and POW before the SPI write, CFR1 and POW after the SPI write but before I/O UPDATE, the STM32 GPIOA input state with I/O UPDATE high, CFR1 and POW after I/O UPDATE, GPIOA after I/O UPDATE goes low, and the completion marker `0xad9954a1`. The ordinary status record begins at `0x20000000`.
+
+The operator measured approximately 1.65 V at OUT1 and 1.15 V at OUT2 in both states. This leaves analog output control and the connector identity unverified. The chip readback did confirm that phase and DAC power-down changed following I/O UPDATE.
 
 ## USB enumeration and J-Link SWD
 
@@ -120,7 +122,7 @@ The operator confirmed the LCD and both physical keys. A follow-up voltage measu
 
 An intermittent register-read mismatch was observed during that follow-up. The updated firmware deselects the DDS with SCLK still high and checks the live control registers and frequency/phase words. Over 12 consecutive level changes initiated through the KEY2 input, the selected phase, clock configuration, comparator power-down setting and zero tuning word matched every time. The widened A/B step also passed flash verification and a live A–B–A register check.
 
-A no-load measurement reported OUT1 at 1.65 V and OUT2 at 1.15 V with both DAC enable settings. The connector identity and the output voltage response remain unverified. A temporary diagnostic tested the register latch separately. Before the update edge, phase read back 0 and CFR1 read 0x40. The update latched phase 0x0b80. On a subsequent DAC-off write, CFR1 remained 0x40 before the update and read back 0x60 with the update pin high. The STM32 PA7 input state also recorded the high and low states of I/O UPDATE. This confirms the update reached the AD9954 register bank. It leaves the observed voltage discrepancy open.
+The operator reported OUT1 at 1.65 V and OUT2 at 1.15 V with both DAC enable settings. The connector identity and the output voltage response remain unverified. A temporary diagnostic tested the register latch separately. Before the update edge, phase read back 0 and CFR1 read 0x40. The update latched phase 0x0b80. On a subsequent DAC-off write, CFR1 remained 0x40 before the update and read back 0x60 with the update pin high. The STM32 PA7 input state also recorded the high and low states of I/O UPDATE. This confirms the update reached the AD9954 register bank. It leaves the observed voltage discrepancy open.
 
 
 ## References

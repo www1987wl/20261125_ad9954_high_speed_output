@@ -5,7 +5,7 @@ enum {
     LCD_CS = 5, LCD_RESET = 6, LCD_DATA = 7, LCD_CLOCK = 8, LCD_MOSI = 9,
     KEY_PAGE = 11, KEY_LEVEL = 12,
     DDS_CFR1 = 0, DDS_CFR2 = 1, DDS_FTW0 = 4, DDS_POW0 = 5,
-    DDS_CLOCK_CONFIG = 0x1800a7,
+    DDS_CLOCK_CONFIG = 0x180000,
 };
 
 struct bench_status {
@@ -131,8 +131,8 @@ static void draw_page(void)
         lcd_line(2, bench_status.pass ? "REGISTER PASS" : "REGISTER FAIL");
         lcd_line(4, "KEY1 NEXT PAGE");
     } else {
-        lcd_line(0, "DC OUTPUT");
-        lcd_line(2, bench_status.level ? "LEVEL B" : "LEVEL A");
+        lcd_line(0, "OUTPUT ID");
+        lcd_line(2, bench_status.level ? "B DAC OFF" : "A DAC ON");
         lcd_line(4, "KEY2 CHANGE LEVEL");
     }
 }
@@ -145,7 +145,7 @@ static void check_dc(uint16_t expected, uint16_t received)
     bench_status.live_cfr1 = dds_read_register(DDS_CFR1, 4);
     bench_status.live_cfr2 = dds_read_register(DDS_CFR2, 3);
     bench_status.live_ftw = dds_read_register(DDS_FTW0, 4);
-    bench_status.pass = bench_status.live_cfr1 == serial_config &&
+    bench_status.pass = bench_status.live_cfr1 == (serial_config | (bench_status.level ? 0x20u : 0u)) &&
         bench_status.live_cfr2 == DDS_CLOCK_CONFIG &&
         bench_status.live_ftw == 0 && received == expected;
     if (!bench_status.pass) {
@@ -156,10 +156,7 @@ static void check_dc(uint16_t expected, uint16_t received)
 
 static void set_dc(void)
 {
-    // Zero FTW holds the DAC at a fixed cosine value. The two phase
-    // offsets bracket midscale without requesting either full-scale endpoint.
-    uint16_t phase = bench_status.level ? 0x1400u : 0x0c00u;
-    check_dc(phase, dds_set_dc_phase(phase));
+    check_dc(0x0b80, dds_set_output_id(bench_status.level != 0));
 }
 
 int main(void)

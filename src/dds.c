@@ -71,7 +71,7 @@ uint32_t dds_read_register(uint8_t address, unsigned width)
 static void update(void)
 {
     board_dds_pin(DDS_UPDATE, true);
-    board_delay_us(10);
+    board_delay_us(100000);
     board_dds_pin(DDS_UPDATE, false);
 }
 
@@ -91,8 +91,8 @@ void dds_init_serial(bool bidirectional)
 
     // SDO reads, full DAC scale, comparator powered down.
     write_register(CFR1, bidirectional ? 0x00000040 : 0x00000240, 4);
-    // 20 MHz oscillator, 20x PLL, high VCO range, 150 uA charge pump.
-    write_register(CFR2, 0x1800a7, 3);
+    // Use the external 20 MHz oscillator directly during this DC diagnostic.
+    write_register(CFR2, 0x180000, 3);
     update();
     board_delay_us(100000);
 }
@@ -109,5 +109,28 @@ uint16_t dds_set_dc_phase(uint16_t phase)
     write_register(FTW0, 0, 4);
     write_register(POW0, phase, 2);
     update();
+    return (uint16_t)dds_read_register(POW0, 2);
+}
+
+volatile uint32_t latch_test[9];
+
+uint16_t dds_set_output_id(bool powered_down)
+{
+    uint32_t cfr1 = use_sdio ? 0x40u : 0x240u;
+    latch_test[0] = dds_read_register(CFR1, 4);
+    latch_test[1] = dds_read_register(POW0, 2);
+    write_register(CFR1, cfr1 | (powered_down ? 0x20u : 0u), 4);
+    write_register(FTW0, 0, 4);
+    write_register(POW0, 0x0b80, 2);
+    latch_test[2] = dds_read_register(CFR1, 4);
+    latch_test[3] = dds_read_register(POW0, 2);
+    board_dds_pin(DDS_UPDATE, true);
+    latch_test[4] = *(volatile uint32_t *)0x40010808u;
+    board_delay_us(100000);
+    latch_test[5] = dds_read_register(CFR1, 4);
+    latch_test[6] = dds_read_register(POW0, 2);
+    board_dds_pin(DDS_UPDATE, false);
+    latch_test[7] = *(volatile uint32_t *)0x40010808u;
+    latch_test[8] = 0xad9954a1u;
     return (uint16_t)dds_read_register(POW0, 2);
 }
