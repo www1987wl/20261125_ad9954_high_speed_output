@@ -62,6 +62,16 @@ After the firmware runs for at least five seconds, read the five 32-bit little-e
 od -An -v -tx4 build/dds-status.bin
 ```
 
+## LCD, buttons and DC bench check
+
+Run `./build.sh bench` to build `build/bench.bin`. Program it with the J-Link workflow below, substituting `build/bench.bin` for `build/usb-smoke.bin` in the load and verify commands. The reference 128×64 COG LCD uses PB5–PB9. KEY1 on PB11 and KEY2 on PB12 are active low.
+
+The first screen displays `AD9954` and the current register test result. KEY1 switches between the register page and `DC OUTPUT`. KEY2 switches the requested output between `LEVEL A` and `LEVEL B`. A held key triggers one action. The DDS tuning word is zero and the fixed phase offset changes between `0x0e00` and `0x1200`, so each setting holds a steady DAC code. The exact voltage depends on the module's current setting and output circuit.
+
+With the DDS module powered and its ground joined to the controller, use a multimeter in DC voltage mode on the module's existing filtered `IOUT` output, center contact to shield. Record both levels at the same connector. The comparator output is AC-coupled on the reference module. Register acceptance requires a match for both the clock register and the selected phase word. If the result reads `REGISTER FAIL`, check whether the module is powered and whether the control harness is fitted and oriented correctly.
+
+For a live software check over J-Link, run `mem32 0x20000000 11`. The words report magic `0xad995402`, clock register on SDIO, clock register on SDO if tried, requested phase, read phase, page index, level index, KEY1 presses, KEY2 presses, read attempt count, and register pass flag.
+
 ## USB enumeration and J-Link SWD
 
 The USB diagnostic is a separate image. It uses the reference controller's 8 MHz crystal to configure a 48 MHz USB clock. Linux should enumerate `STM32F103 USB Smoke` and bind the CDC ACM driver. Its shared [pid.codes test VID/PID](https://pid.codes/1209/0001/) is for private bench testing. The identifier is shared and must be replaced before distributing devices. This diagnostic implements enumeration and accepts CDC setup requests.
@@ -100,9 +110,11 @@ Allow a few seconds after reset for enumeration. The probe may have a CDC port o
 
 ## Verification record
 
-2026-11-27, Ubuntu 26.04.1 amd64. Arm GNU 14.3.Rel1, native GCC 15.2.0 and Python 3.14.4 built and checked the 1,000-byte DDS image, its stack address and its Thumb reset vector. A clean rebuild matched byte for byte. The host DDS test passed reset ordering, serial frame bytes, I/O UPDATE ordering and 32-bit readback bit order.
+2026-11-27, Ubuntu 26.04.1 amd64. Arm GNU 14.3.Rel1, native GCC 15.2.0 and Python 3.14.4 built and checked the initial DDS image, its stack address and its Thumb reset vector. A clean rebuild matched byte for byte. The host DDS test passed reset ordering, serial frame bytes, I/O UPDATE ordering and 32-bit readback bit order.
 
-J-Link Commander V7.20a connected over SWD and reported Cortex-M3, STM32 device ID `0x414` and 256 KiB flash. The USB image and DDS image both passed on-target flash verification. Linux enumerated the USB image at full speed using `cdc_acm`, and the board created its own `/dev/ttyACM1`. The DDS image ran and attempted both tuning words. SDO returned all zeroes with a weak pull-down and all ones with a weak pull-up. DDS register control and analog output still require bench verification. The USB diagnostic was restored after the DDS test.
+J-Link Commander V7.20a connected over SWD and reported Cortex-M3, STM32 device ID `0x414` and 256 KiB flash. The USB image and DDS image both passed on-target flash verification. Linux enumerated the USB image at full speed using `cdc_acm`, and the board created its own `/dev/ttyACM1`. The DDS image ran and attempted both tuning words. SDO returned all zeroes with a weak pull-down and all ones with a weak pull-up. DDS register control and analog output still require bench verification. The USB diagnostic was restored after that DDS test.
+
+A subsequent bench image with LCD, buttons and DC selection also passed on-target flash verification. Its SRAM diagnostics showed an advancing register check counter with `CFR2 = 0xffffff` over SDIO and `0x000000` over SDO. Neither value matched the programmed `0x1800a7`. Both DDS readback and physical checks of the display, buttons and DC voltage are pending. The updated host test passed DC register framing and SDIO turnaround in addition to SDO readback. The bench image is active on the controller.
 
 ## References
 

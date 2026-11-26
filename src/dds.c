@@ -1,14 +1,21 @@
 #include "dds.h"
 
-enum { CFR1 = 0x00, CFR2 = 0x01, FTW0 = 0x04, READ = 0x80 };
+enum { CFR1 = 0x00, CFR2 = 0x01, FTW0 = 0x04, POW0 = 0x05, READ = 0x80 };
 
-static void send_byte(uint8_t value)
+static bool use_sdio;
+
+static void send_byte(uint8_t value, bool release_sdio)
 {
     for (unsigned bit = 0; bit < 8; ++bit) {
         board_dds_pin(DDS_SDIO, (value & 0x80u) != 0);
         board_delay_us(2);
         board_dds_pin(DDS_SCLK, true);
         board_delay_us(2);
+        if (release_sdio && bit == 7) {
+            // Release SDIO after the last instruction rising edge, before
+            // the first data falling edge can make the DDS drive the line.
+            board_dds_sdio_output(false);
+        }
         board_dds_pin(DDS_SCLK, false);
         value <<= 1;
     }
@@ -17,30 +24,33 @@ static void send_byte(uint8_t value)
 static void write_register(uint8_t address, uint32_t value, unsigned bytes)
 {
     board_dds_pin(DDS_CS, false);
-    send_byte(address);
+    send_byte(address, false);
     while (bytes != 0) {
         --bytes;
-        send_byte((uint8_t)(value >> (8u * bytes)));
+        send_byte((uint8_t)(value >> (8u * bytes)), false);
     }
     board_delay_us(2);
     board_dds_pin(DDS_CS, true);
 }
 
-static uint32_t read_ftw(void)
+uint32_t dds_read_register(uint8_t address, unsigned width)
 {
     uint32_t value = 0;
     board_dds_pin(DDS_CS, false);
-    send_byte(READ | FTW0);
+    send_byte(READ | address, use_sdio);
     // The final instruction falling edge presents the first data bit on SDO.
-    for (unsigned bit = 0; bit < 32; ++bit) {
+    for (unsigned bit = 0; bit < 8u * width; ++bit) {
         board_delay_us(2);
         board_dds_pin(DDS_SCLK, true);
         board_delay_us(2);
-        value = (value << 1) | board_dds_sdo();
+        value = (value << 1) | (use_sdio ? board_dds_sdio() : board_dds_sdo());
         board_dds_pin(DDS_SCLK, false);
     }
     board_delay_us(2);
     board_dds_pin(DDS_CS, true);
+    if (use_sdio) {
+        board_dds_sdio_output(true);
+    }
     return value;
 }
 
@@ -53,6 +63,12 @@ static void update(void)
 
 void dds_init(void)
 {
+    dds_init_serial(false);
+}
+
+void dds_init_serial(bool bidirectional)
+{
+    use_sdio = bidirectional;
     board_delay_us(100000);
     board_dds_pin(DDS_RESET, true);
     board_delay_us(10000);
@@ -60,7 +76,7 @@ void dds_init(void)
     board_delay_us(10000);
 
     // SDO reads, full DAC scale, comparator powered down.
-    write_register(CFR1, 0x00000240, 4);
+    write_register(CFR1, bidirectional ? 0x00000040 : 0x00000240, 4);
     // 20 MHz oscillator, 20x PLL, high VCO range, 150 uA charge pump.
     write_register(CFR2, 0x1800a7, 3);
     update();
@@ -71,5 +87,13 @@ uint32_t dds_set_tuning_word(uint32_t word)
 {
     write_register(FTW0, word, 4);
     update();
-    return read_ftw();
+    return dds_read_register(FTW0, 4);
+}
+
+uint16_t dds_set_dc_phase(uint16_t phase)
+{
+    write_register(FTW0, 0, 4);
+    write_register(POW0, phase, 2);
+    update();
+    return (uint16_t)dds_read_register(POW0, 2);
 }
