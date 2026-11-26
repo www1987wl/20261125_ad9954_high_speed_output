@@ -62,9 +62,47 @@ After the firmware runs for at least five seconds, read the five 32-bit little-e
 od -An -v -tx4 build/dds-status.bin
 ```
 
+## USB enumeration and J-Link SWD
+
+The USB diagnostic is a separate image. It uses the reference controller's 8 MHz crystal to configure a 48 MHz USB clock. Linux should enumerate `STM32F103 USB Smoke` and bind the CDC ACM driver. Its shared [pid.codes test VID/PID](https://pid.codes/1209/0001/) is for private bench testing. The identifier is shared and must be replaced before distributing devices. This diagnostic implements enumeration and accepts CDC setup requests.
+
+Build it with `./build-usb.sh` after running `./setup.sh`. The build downloads and verifies its pinned [libopencm3 source archive](https://github.com/libopencm3/libopencm3/tree/a3977e14519e4cff8d1feb96445655465797908b) in `.tools/`. It requires GNU Make, which can be selected with `MAKE` or linked as `.tools/make`. The compiled image is `build/usb-smoke.bin`.
+
+For J-Link SWD, use SEGGER J-Link Commander V7.20a. Point `JLINK_EXE` to an existing compatible Commander or link the installation as `.tools/jlink`. Attach SWDIO/TMS, SWCLK/TCK, GND and VTref to the powered board. Verify that the selected probe is connected to the intended target. If permissions prevent access to the USB node, the local administrator can grant a per-device ACL for that plug session.
+
+```sh
+mkdir -p build
+cat > build/probe.jlink <<'CMDS'
+mem32 0xe0042000 1
+mem16 0x1ffff7e0 1
+exit
+CMDS
+./jlink.sh build/probe.jlink
+```
+
+Confirm device ID `0x414` in the low 12 bits and flash size `0x0100` (256 KiB). Before flashing, take a full backup to an unused file under `build/` using `halt`, `savebin <backup> 0x08000000 0x40000`, `go` and `exit` in a Commander script. Confirm that the backup is 262,144 bytes. Then run:
+
+```sh
+cat > build/flash-usb.jlink <<'CMDS'
+halt
+loadbin build/usb-smoke.bin 0x08000000
+verifybin build/usb-smoke.bin 0x08000000
+r
+g
+exit
+CMDS
+./jlink.sh build/flash-usb.jlink
+lsusb -d 1209:0001
+ls -l /dev/ttyACM*
+```
+
+Allow a few seconds after reset for enumeration. The probe may have a CDC port of its own. The board's port has VID:PID `1209:0001`. For the DDS test over SWD, substitute `build/smoke.bin` in both commands and then use `mem32 0x20000000 5` to inspect the DDS diagnostics.
+
 ## Verification record
 
-2026-11-27, Ubuntu 26.04.1 amd64. Arm GNU 14.3.Rel1, native GCC 15.2.0 and Python 3.14.4 built and checked the 1000-byte image, initial stack, and Thumb reset vector. The host DDS test passed reset sequence, frame bytes, I/O UPDATE order and 32-bit SDO readback. The ST-LINK 1.8.0 binaries ran and the USB probe check found zero programmers. Physical controller identity, flash program/compare, actual DDS register readback, and analog output are pending the bench connection.
+2026-11-27, Ubuntu 26.04.1 amd64. Arm GNU 14.3.Rel1, native GCC 15.2.0 and Python 3.14.4 built and checked the 1,000-byte DDS image, its stack address and its Thumb reset vector. A clean rebuild matched byte for byte. The host DDS test passed reset ordering, serial frame bytes, I/O UPDATE ordering and 32-bit readback bit order.
+
+J-Link Commander V7.20a connected over SWD and reported Cortex-M3, STM32 device ID `0x414` and 256 KiB flash. The USB image and DDS image both passed on-target flash verification. Linux enumerated the USB image at full speed using `cdc_acm`, and the board created its own `/dev/ttyACM1`. The DDS image ran and attempted both tuning words. SDO returned all zeroes with a weak pull-down and all ones with a weak pull-up. DDS register control and analog output still require bench verification. The USB diagnostic was restored after the DDS test.
 
 ## References
 
