@@ -158,7 +158,7 @@ static void set_dc(void)
 {
     // Zero FTW holds the DAC at a fixed cosine value. The two phase
     // offsets bracket midscale without requesting either full-scale endpoint.
-    uint16_t phase = bench_status.level ? 0x1200u : 0x0e00u;
+    uint16_t phase = bench_status.level ? 0x1400u : 0x0c00u;
     check_dc(phase, dds_set_dc_phase(phase));
 }
 
