@@ -13,7 +13,7 @@ On Linux x86-64, install the pinned Arm GNU toolchain into the checkout and buil
 sha256sum build/smoke.bin
 ```
 
-`setup.sh` checks the Arm GNU Toolchain 14.3.Rel1 archive against its pinned SHA-256. Set `ARM_TOOLCHAIN_ARCHIVE` to reuse a downloaded archive. You can also set `ARM_TOOLCHAIN_BIN` to the `bin` directory of an existing compatible toolchain. The host test requires a C compiler (`CC`, default `cc`) and Python 3. Build outputs include `build/smoke.elf`, `build/smoke.bin`, and `build/smoke.map`.
+`setup.sh` checks the Arm GNU Toolchain 14.3.Rel1 archive against its pinned SHA-256. Set `ARM_TOOLCHAIN_ARCHIVE` to reuse a downloaded archive. You can also set `ARM_TOOLCHAIN_BIN` to the `bin` directory of an existing compatible toolchain. The host test requires a C compiler (`CC`, default `cc`) and Python 3. To reuse a local compiler, set `CC` or link it as `.tools/host-cc`. Build outputs include `build/smoke.elf`, `build/smoke.bin`, and `build/smoke.map`.
 
 ## Flash and verify on the bench
 

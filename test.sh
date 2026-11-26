@@ -2,7 +2,11 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 ./build.sh
-"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Isrc src/dds.c tests/dds_test.c -o build/dds-test
+compiler=cc
+if [[ -x .tools/host-cc ]]; then
+    compiler=.tools/host-cc
+fi
+"${CC:-$compiler}" -std=c11 -Wall -Wextra -Werror -Isrc src/dds.c tests/dds_test.c -o build/dds-test
 ./build/dds-test
 python3 - <<'PY'
 import struct
