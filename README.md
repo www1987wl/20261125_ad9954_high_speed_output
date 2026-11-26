@@ -120,6 +120,9 @@ The operator confirmed the LCD and both physical keys. A follow-up voltage measu
 
 An intermittent register-read mismatch was observed during that follow-up. The updated firmware deselects the DDS with SCLK still high and checks the live control registers and frequency/phase words. Over 12 consecutive level changes initiated through the KEY2 input, the selected phase, clock configuration, comparator power-down setting and zero tuning word matched every time. The widened A/B step also passed flash verification and a live A–B–A register check.
 
+A no-load measurement reported OUT1 at 1.65 V and OUT2 at 1.15 V with both DAC enable settings. The connector identity and the output voltage response remain unverified. A temporary diagnostic tested the register latch separately. Before the update edge, phase read back 0 and CFR1 read 0x40. The update latched phase 0x0b80. On a subsequent DAC-off write, CFR1 remained 0x40 before the update and read back 0x60 with the update pin high. The STM32 PA7 input state also recorded the high and low states of I/O UPDATE. This confirms the update reached the AD9954 register bank. It leaves the observed voltage discrepancy open.
+
+
 ## References
 
 - [Analog Devices AD9954 datasheet](https://www.analog.com/media/en/technical-documentation/data-sheets/AD9954.pdf), serial port, CFR1/CFR2 and tuning word.
